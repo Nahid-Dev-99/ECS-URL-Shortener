@@ -38,9 +38,12 @@ resource "aws_iam_role" "github_actions" {
             "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
           }
           StringLike = {
-            # Strictly locked to your repository's main branch
-            "token.actions.githubusercontent.com:sub" = "repo:Nahid-Dev-99/ECS-URL-Shortener:ref:refs/heads/main"
+            "token.actions.githubusercontent.com:sub" = [
+              "repo:Nahid-Dev-99/ECS-URL-Shortener:*",
+              "repo:nahid-dev-99/ECS-URL-Shortener:*"
+            ]
           }
+
         }
       }
     ]
