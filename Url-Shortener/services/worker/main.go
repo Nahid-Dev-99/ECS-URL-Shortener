@@ -11,10 +11,16 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	_ "github.com/lib/pq"
 )
 
 var db *sql.DB
+var sqsClient *sqs.Client
+
+
 
 type ClickEvent struct {
 	ShortCode string `json:"short_code"`
@@ -78,6 +84,12 @@ func main() {
 	}()
 
 	log.Println("Analytics worker started, polling SQS...")
+		awsCfg, err := config.LoadDefaultConfig(ctx)
+	if err != nil {
+		log.Fatalf("Failed to load AWS config: %v", err)
+	}
+	sqsClient = sqs.NewFromConfig(awsCfg)
+
 	pollSQS(ctx, sqsQueue)
 }
 
@@ -117,21 +129,44 @@ func pollSQS(ctx context.Context, queueURL string) {
 			log.Println("Worker stopped")
 			return
 		default:
-			messages := receiveSQSMessages(queueURL)
-			for _, msg := range messages {
-				if err := processClickEvent(msg); err != nil {
+			resp, err := sqsClient.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
+				QueueUrl:            aws.String(queueURL),
+				MaxNumberOfMessages: 10,
+				WaitTimeSeconds:     20,
+			})
+			if err != nil {
+				if ctx.Err() != nil {
+					return
+				}
+				log.Printf("Failed to receive SQS messages: %v", err)
+				time.Sleep(5 * time.Second)
+				continue
+			}
+
+			for _, msg := range resp.Messages {
+				if msg.Body == nil {
+					continue
+				}
+				if err := processClickEvent(*msg.Body); err != nil {
 					log.Printf("Failed to process event: %v", err)
 					continue
 				}
-				// Delete message from queue after successful processing
-				log.Printf("Processed click event: %s", msg)
-			}
-			if len(messages) == 0 {
-				time.Sleep(5 * time.Second)
+
+				_, err := sqsClient.DeleteMessage(ctx, &sqs.DeleteMessageInput{
+					QueueUrl:      aws.String(queueURL),
+					ReceiptHandle: msg.ReceiptHandle,
+				})
+				if err != nil {
+					log.Printf("Failed to delete SQS message: %v", err)
+				} else {
+					log.Printf("Processed click event: %s", *msg.Body)
+				}
 			}
 		}
 	}
 }
+
+
 
 func receiveSQSMessages(queueURL string) []string {
 	// Students implement with AWS SDK SQS ReceiveMessage
