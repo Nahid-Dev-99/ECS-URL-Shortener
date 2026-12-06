@@ -1,0 +1,91 @@
+name: Build and Deploy to ECS
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  id-token: write # Required for GitHub OIDC authentication with AWS
+  contents: read
+
+env:
+  AWS_REGION: eu-west-2
+  ECS_CLUSTER: nahid-url-shortener-ecs-cluster
+
+jobs:
+  deploy:
+    name: Deploy ${{ matrix.service }}
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - service: api
+            context: ./url-shortener/app
+            ecr_repo: url-shortener-api
+            family: nahid-url-shortener-api
+            ecs_service: nahid-url-shortener-api-service
+          - service: worker
+            context: ./url-shortener/services/worker
+            ecr_repo: url-shortener-worker
+            family: nahid-url-shortener-worker
+            ecs_service: nahid-url-shortener-worker-service
+          - service: dashboard
+            context: ./url-shortener/services/dashboard
+            ecr_repo: url-shortener-dashboard
+            family: nahid-url-shortener-dashboard
+            ecs_service: nahid-url-shortener-dashboard-service
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Login to Amazon ECR
+        id: login-ecr
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Build, tag, and push image to Amazon ECR
+        id: build-image
+        env:
+          ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+          IMAGE_TAG: ${{ github.sha }}
+        run: |
+          docker build --platform linux/amd64 \
+            -t $ECR_REGISTRY/${{ matrix.ecr_repo }}:$IMAGE_TAG \
+            -t $ECR_REGISTRY/${{ matrix.ecr_repo }}:latest \
+            ${{ matrix.context }}
+          docker push $ECR_REGISTRY/${{ matrix.ecr_repo }}:$IMAGE_TAG
+          docker push $ECR_REGISTRY/${{ matrix.ecr_repo }}:latest
+          echo "image=$ECR_REGISTRY/${{ matrix.ecr_repo }}:$IMAGE_TAG" >> $GITHUB_OUTPUT
+
+      - name: Download current ECS task definition
+        run: |
+          aws ecs describe-task-definition \
+            --task-definition ${{ matrix.family }} \
+            --query taskDefinition \
+            > task-def.json
+
+      - name: Render new ECS task definition
+        id: render-task-def
+        uses: aws-actions/amazon-ecs-render-task-definition@v1
+        with:
+          task-definition: task-def.json
+          container-name: ${{ matrix.service }}
+          image: ${{ steps.build-image.outputs.image }}
+
+      - name: Deploy to Amazon ECS
+        uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+        with:
+          task-definition: ${{ steps.render-task-def.outputs.task-definition }}
+          service: ${{ matrix.ecs_service }}
+          cluster: ${{ env.ECS_CLUSTER }}
+          wait-for-service-stability: true
