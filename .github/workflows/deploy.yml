@@ -24,17 +24,17 @@ jobs:
       matrix:
         include:
           - service: api
-            context: ./url-shortener/app
+            context: ./Url-Shortener/app
             ecr_repo: url-shortener-api
             family: nahid-url-shortener-api
             ecs_service: nahid-url-shortener-api-service
           - service: worker
-            context: ./url-shortener/services/worker
+            context: ./Url-Shortener/services/worker
             ecr_repo: url-shortener-worker
             family: nahid-url-shortener-worker
             ecs_service: nahid-url-shortener-worker-service
           - service: dashboard
-            context: ./url-shortener/services/dashboard
+            context: ./Url-Shortener/services/dashboard
             ecr_repo: url-shortener-dashboard
             family: nahid-url-shortener-dashboard
             ecs_service: nahid-url-shortener-dashboard-service
