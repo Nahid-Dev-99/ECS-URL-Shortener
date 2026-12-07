@@ -39,10 +39,10 @@ resource "aws_iam_role" "github_actions" {
           }
           StringLike = {
             "token.actions.githubusercontent.com:sub" = [
-              "repo:Nahid-Dev-99/ECS-URL-Shortener:*",
-              "repo:nahid-dev-99/ECS-URL-Shortener:*"
+              "repo:Nahid-Dev-99@292513622/ECS-URL-Shortener@1470393568:ref:refs/heads/main"
             ]
           }
+
 
         }
       }
