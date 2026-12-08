@@ -1,4 +1,4 @@
-# SnapLink, A URL Shortener & Click Analytics hosted on AWS ECS
+# SnapLink, A URL Shortener & Click Analytics hosted on AWS ECS 
 
 A production-style, containerized URL shortener with real-time click analytics—built with **Python**, **Go**, **Docker**, **Terraform**, **AWS ECS Fargate**, and **GitHub Actions**.
 
