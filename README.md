@@ -16,6 +16,8 @@ Instead of putting everything into one app, the system is split into three small
 | **Worker** | Go | `8090` | Polls SQS in the background and saves click logs & hourly stats to PostgreSQL. |
 | **Dashboard** | Go | `8081` | Serves analytics endpoints (`/summary`, `/top`, `/recent`, `/url/{code}`). |
 
+## SnapLink Architecture 
+![SnapLink Architecture](Url-Shortener/images/snaplink-architecture.jpeg)
 
 ---
 
